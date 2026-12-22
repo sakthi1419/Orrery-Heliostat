@@ -5,7 +5,7 @@ import {
   reflectVector,
 } from './utils.js';
 import { LEVEL_DEFINITIONS } from './levels.js';
-import { Particle } from './entities.js';
+import { Particle, CentralOrrery } from './entities.js';
 import { OrreryRenderer } from './renderer.js';
 import { SoundEngine } from './audio.js';
 
@@ -36,6 +36,7 @@ export class OrreryEngine {
     this.beamSegments = [];
     this.particles = [];
     this.keys = new Set();
+    this.centralOrrery = new CentralOrrery({ cx: 420, cy: 250 });
 
     // Player interaction & selection state
     this.pointer = { x: 400, y: 250, active: false };
@@ -348,6 +349,9 @@ export class OrreryEngine {
   }
 
   updateMechanical(dt, timeScale, phaseNudge) {
+    if (this.centralOrrery) {
+      this.centralOrrery.update(dt, timeScale);
+    }
     for (const heliostat of this.level.heliostats) {
       heliostat.update(dt, timeScale, heliostat.isPlayerControlled ? phaseNudge : 0);
     }
@@ -479,6 +483,7 @@ export class OrreryEngine {
     this.renderer.render({
       time: this.time,
       level: this.level,
+      centralOrrery: this.centralOrrery,
       beamSegments: this.beamSegments,
       particles: this.particles,
       brakeActive: this.brakeRemaining > 0,

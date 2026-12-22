@@ -28,6 +28,9 @@ export class OrreryRenderer {
     this.drawAstronomicalGears(state.time, state.brakeActive);
     this.drawBrassPlatforms(state.level);
     this.drawAstrolabeRings(state.time, state.brakeActive);
+    if (state.centralOrrery) {
+      this.drawCentralOrrery(state.centralOrrery, state.brakeActive);
+    }
 
     if (state.level) {
       for (const rail of state.level.rails) {
@@ -239,6 +242,107 @@ export class OrreryRenderer {
       ctx.arc(x, y, radius + 12, 0, Math.PI * 2);
       ctx.stroke();
     }
+
+    ctx.restore();
+  }
+
+  drawCentralOrrery(orrery, brakeActive) {
+    const ctx = this.ctx;
+    const { cx, cy, rings, planetaryArms } = orrery;
+
+    ctx.save();
+
+    // Rotating concentric brass planetary rings
+    for (const ring of rings) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ring.angle);
+      ctx.strokeStyle = brakeActive ? 'rgba(92, 225, 230, 0.22)' : ring.color;
+      ctx.lineWidth = ring.width;
+      ctx.setLineDash(ring.dash);
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Brass ring clasp rivets
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.fillStyle = brakeActive ? 'rgba(92, 225, 230, 0.35)' : 'rgba(240, 203, 114, 0.35)';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * ring.radius, Math.sin(a) * ring.radius, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Interconnected planetary arms with secondary epicycles
+    for (const arm of planetaryArms) {
+      // Primary strut from central hub to planet
+      ctx.strokeStyle = brakeActive ? 'rgba(92, 225, 230, 0.16)' : 'rgba(200, 155, 60, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(arm.x, arm.y);
+      ctx.stroke();
+
+      // Secondary epicycle guide ring
+      ctx.strokeStyle = 'rgba(200, 155, 60, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(arm.x, arm.y, arm.epicycleRadius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Secondary epicycle arm to moon
+      ctx.strokeStyle = 'rgba(240, 203, 114, 0.25)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(arm.x, arm.y);
+      ctx.lineTo(arm.moonX, arm.moonY);
+      ctx.stroke();
+
+      // Optional Saturn ring
+      if (arm.hasRing) {
+        ctx.save();
+        ctx.translate(arm.x, arm.y);
+        ctx.rotate(arm.angle + 0.4);
+        ctx.strokeStyle = 'rgba(240, 203, 114, 0.35)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, arm.bodyRadius + 6, arm.bodyRadius * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Planet brass medallion
+      ctx.fillStyle = arm.color;
+      ctx.strokeStyle = 'rgba(20, 14, 6, 0.7)';
+      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.52;
+      ctx.beginPath();
+      ctx.arc(arm.x, arm.y, arm.bodyRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Epicycle moon bead
+      ctx.fillStyle = '#f3e6c8';
+      ctx.beginPath();
+      ctx.arc(arm.moonX, arm.moonY, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // Central brass hub spindle
+    const hubGrad = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, 12);
+    hubGrad.addColorStop(0, '#f2cf78');
+    hubGrad.addColorStop(0.6, '#9c6f22');
+    hubGrad.addColorStop(1, '#3d2508');
+    ctx.fillStyle = hubGrad;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
 
     ctx.restore();
   }
