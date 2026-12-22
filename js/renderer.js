@@ -24,6 +24,9 @@ export class OrreryRenderer {
     ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     this.drawBackdrop(state.time, state.brakeActive);
+    this.drawConstellations(state.time);
+    this.drawAstronomicalGears(state.time, state.brakeActive);
+    this.drawBrassPlatforms(state.level);
     this.drawAstrolabeRings(state.time, state.brakeActive);
 
     if (state.level) {
@@ -72,6 +75,172 @@ export class OrreryRenderer {
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  drawConstellations(time) {
+    const ctx = this.ctx;
+    const clusters = [
+      [[48, 52], [92, 34], [134, 64], [116, 108]],
+      [[672, 42], [728, 30], [762, 74], [712, 92]],
+      [[44, 428], [88, 392], [126, 446], [164, 418]],
+      [[686, 456], [734, 418], [766, 448]],
+    ];
+    ctx.save();
+    ctx.strokeStyle = 'rgba(240, 203, 114, 0.1)';
+    ctx.lineWidth = 1;
+    for (const pts of clusters) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i][0], pts[i][1]);
+      }
+      ctx.stroke();
+
+      for (let i = 0; i < pts.length; i++) {
+        const twinkle = 0.35 + 0.35 * Math.sin(time * 1.1 + i * 1.7 + pts[i][0] * 0.05);
+        ctx.fillStyle = `rgba(243, 230, 200, ${twinkle.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pts[i][0], pts[i][1], 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawGear(x, y, outerR, innerR, teeth, rotation, fillColor, strokeColor) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    ctx.fillStyle = fillColor;
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.2;
+
+    const step = (Math.PI * 2) / teeth;
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.5;
+      const a3 = a0 + step * 0.72;
+      const p0x = Math.cos(a0) * innerR;
+      const p0y = Math.sin(a0) * innerR;
+      if (i === 0) ctx.moveTo(p0x, p0y);
+      else ctx.lineTo(p0x, p0y);
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner cutout ring & spokes
+    ctx.fillStyle = 'rgba(7, 11, 20, 0.55)';
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR * 0.62, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = Math.max(2, innerR * 0.08);
+    const spokes = 4;
+    for (let s = 0; s < spokes; s++) {
+      const a = (s / spokes) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * innerR * 0.22, Math.sin(a) * innerR * 0.22);
+      ctx.lineTo(Math.cos(a) * innerR * 0.64, Math.sin(a) * innerR * 0.64);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = strokeColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, innerR * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawAstronomicalGears(time, brakeActive) {
+    const speedScale = brakeActive ? 0.25 : 1;
+    const t = time * speedScale;
+    const brassFill = brakeActive ? 'rgba(34, 62, 82, 0.26)' : 'rgba(122, 84, 26, 0.18)';
+    const brassStroke = brakeActive ? 'rgba(92, 225, 230, 0.2)' : 'rgba(200, 155, 60, 0.22)';
+    const copperFill = brakeActive ? 'rgba(28, 50, 68, 0.22)' : 'rgba(110, 66, 30, 0.16)';
+    const copperStroke = brakeActive ? 'rgba(92, 225, 230, 0.16)' : 'rgba(168, 108, 52, 0.2)';
+
+    // Background interlocking gears beneath the orrery
+    this.drawGear(420, 250, 138, 128, 28, t * 0.06, brassFill, brassStroke);
+    this.drawGear(252, 132, 68, 60, 16, -t * 0.11, copperFill, copperStroke);
+    this.drawGear(118, 250, 56, 48, 14, t * 0.14, brassFill, brassStroke);
+    this.drawGear(642, 386, 74, 66, 18, -t * 0.09, copperFill, copperStroke);
+    this.drawGear(612, 92, 46, 39, 12, t * 0.16, brassFill, brassStroke);
+  }
+
+  drawBrassPlatforms(level) {
+    const ctx = this.ctx;
+    ctx.save();
+
+    // Central orrery deck plate
+    const deckX = 420;
+    const deckY = 250;
+    const deckGrad = ctx.createRadialGradient(deckX, deckY, 20, deckX, deckY, 165);
+    deckGrad.addColorStop(0, 'rgba(30, 38, 58, 0.55)');
+    deckGrad.addColorStop(0.75, 'rgba(20, 26, 42, 0.35)');
+    deckGrad.addColorStop(1, 'rgba(10, 14, 24, 0)');
+    ctx.fillStyle = deckGrad;
+    ctx.beginPath();
+    ctx.arc(deckX, deckY, 165, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle meridian crosshairs
+    ctx.strokeStyle = 'rgba(200, 155, 60, 0.09)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(40, deckY);
+    ctx.lineTo(CANVAS_WIDTH - 40, deckY);
+    ctx.moveTo(deckX, 24);
+    ctx.lineTo(deckX, CANVAS_HEIGHT - 24);
+    ctx.stroke();
+
+    // Corner brass mounting plates
+    const corners = [
+      [18, 18],
+      [CANVAS_WIDTH - 18, 18],
+      [18, CANVAS_HEIGHT - 18],
+      [CANVAS_WIDTH - 18, CANVAS_HEIGHT - 18],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.fillStyle = 'rgba(200, 155, 60, 0.18)';
+      ctx.strokeStyle = 'rgba(240, 203, 114, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Beacon mounting plinth if level is loaded
+    if (level && level.beacon) {
+      const { x, y, radius } = level.beacon;
+      const plinthGrad = ctx.createRadialGradient(x, y, 8, x, y, radius * 2.1);
+      plinthGrad.addColorStop(0, 'rgba(200, 155, 60, 0.28)');
+      plinthGrad.addColorStop(0.65, 'rgba(122, 84, 26, 0.12)');
+      plinthGrad.addColorStop(1, 'rgba(122, 84, 26, 0)');
+      ctx.fillStyle = plinthGrad;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 2.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(240, 203, 114, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   drawAstrolabeRings(time, brakeActive) {
