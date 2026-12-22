@@ -240,3 +240,103 @@ export class Particle {
     return this.life > 0;
   }
 }
+
+export class CentralOrrery {
+  constructor({ cx = 420, cy = 250 } = {}) {
+    this.cx = cx;
+    this.cy = cy;
+
+    this.rings = [
+      { radius: 88, width: 3.5, angle: 0, speed: 0.14, dash: [], color: 'rgba(200, 155, 60, 0.24)' },
+      { radius: 138, width: 4.5, angle: 1.1, speed: -0.09, dash: [14, 10], color: 'rgba(240, 203, 114, 0.2)' },
+      { radius: 192, width: 2.5, angle: 2.4, speed: 0.055, dash: [4, 8], color: 'rgba(200, 155, 60, 0.18)' },
+      { radius: 248, width: 2, angle: 0.6, speed: -0.035, dash: [22, 12], color: 'rgba(154, 96, 48, 0.18)' },
+    ];
+
+    this.planetaryArms = [
+      {
+        name: 'Mercury',
+        orbitRadius: 88,
+        angle: 0.4,
+        speed: 0.42,
+        epicycleRadius: 16,
+        epicycleAngle: 0,
+        epicycleSpeed: -1.35,
+        bodyRadius: 6,
+        color: '#c9a66b',
+        x: cx,
+        y: cy,
+        moonX: cx,
+        moonY: cy,
+      },
+      {
+        name: 'Venus',
+        orbitRadius: 138,
+        angle: 2.2,
+        speed: -0.26,
+        epicycleRadius: 22,
+        epicycleAngle: 1.5,
+        epicycleSpeed: 0.85,
+        bodyRadius: 8,
+        color: '#e5b869',
+        x: cx,
+        y: cy,
+        moonX: cx,
+        moonY: cy,
+      },
+      {
+        name: 'Mars',
+        orbitRadius: 192,
+        angle: 4.1,
+        speed: 0.18,
+        epicycleRadius: 26,
+        epicycleAngle: 0.8,
+        epicycleSpeed: -0.72,
+        bodyRadius: 7.5,
+        color: '#c26b49',
+        x: cx,
+        y: cy,
+        moonX: cx,
+        moonY: cy,
+      },
+      {
+        name: 'Saturn',
+        orbitRadius: 248,
+        angle: 5.5,
+        speed: -0.11,
+        epicycleRadius: 30,
+        epicycleAngle: 2.1,
+        epicycleSpeed: 0.52,
+        bodyRadius: 9.5,
+        color: '#d4b475',
+        hasRing: true,
+        x: cx,
+        y: cy,
+        moonX: cx,
+        moonY: cy,
+      },
+    ];
+
+    this.syncPositions();
+  }
+
+  syncPositions() {
+    for (const arm of this.planetaryArms) {
+      arm.x = this.cx + Math.cos(arm.angle) * arm.orbitRadius;
+      arm.y = this.cy + Math.sin(arm.angle) * arm.orbitRadius;
+      arm.moonX = arm.x + Math.cos(arm.epicycleAngle) * arm.epicycleRadius;
+      arm.moonY = arm.y + Math.sin(arm.epicycleAngle) * arm.epicycleRadius;
+    }
+  }
+
+  update(dt, timeScale = 1) {
+    for (const ring of this.rings) {
+      ring.angle += ring.speed * dt * timeScale;
+    }
+    for (const arm of this.planetaryArms) {
+      arm.angle += arm.speed * dt * timeScale;
+      arm.epicycleAngle += arm.epicycleSpeed * dt * timeScale;
+    }
+    this.syncPositions();
+  }
+}
