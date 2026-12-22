@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orrery Heliostat</title>
+  <link rel="icon" type="image/svg+xml" href="assets/orrery-emblem.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="observatory-shell">
+    <header class="instrument-header">
+      <div class="brand">
+        <img src="assets/orrery-emblem.svg" alt="" class="emblem" width="38" height="38" />
+        <div>
+          <h1>Orrery Heliostat</h1>
+          <p class="subtitle">Celestial Brass Alignment Instrument</p>
+        </div>
+      </div>
+
+      <div class="telemetry" aria-label="Game telemetry">
+        <div class="dial">
+          <span class="dial-label">LEVEL</span>
+          <span class="dial-value" id="hud-level">I</span>
+        </div>
+        <div class="dial">
+          <span class="dial-label">COLLECTORS</span>
+          <span class="dial-value" id="hud-collectors">0/2</span>
+        </div>
+        <div class="dial">
+          <span class="dial-label">SCORE</span>
+          <span class="dial-value" id="hud-score">0</span>
+        </div>
+        <div class="dial dial-timer">
+          <span class="dial-label">TIMER</span>
+          <span class="dial-value" id="hud-timer">90.0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <div class="brass-bezel">
+        <span class="rivet rivet-tl" aria-hidden="true"></span>
+        <span class="rivet rivet-tr" aria-hidden="true"></span>
+        <span class="rivet rivet-bl" aria-hidden="true"></span>
+        <span class="rivet rivet-br" aria-hidden="true"></span>
+
+        <canvas id="game-canvas" width="800" height="500" aria-label="Orrery Heliostat game canvas"></canvas>
+
+        <!-- Menu Overlay -->
+        <section class="overlay" id="overlay-menu">
+          <div class="plaque">
+            <p class="eyebrow">ASTRONOMICAL MECHANISM</p>
+            <h2>Orrery Heliostat</h2>
+            <p class="plaque-desc">
+              Steer the brass epicycle heliostat to bounce the solar beam onto moving light collectors.
+              Energize charged relay nodes for bonus score and time past the retrograde planetary arms.
+            </p>
+            <div class="level-select">
+              <button type="button" class="btn btn-secondary" data-start-level="0">Level I: Vernal Alignment</button>
+              <button type="button" class="btn btn-secondary" data-start-level="1">Level II: Retrograde Conjunction</button>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-play">Engage Orrery</button>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section class="overlay hidden" id="overlay-pause">
+          <div class="plaque">
+            <p class="eyebrow">CLOCKWORK HALTED</p>
+            <h2>Paused</h2>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-resume">Resume</button>
+              <button type="button" class="btn btn-secondary" id="btn-restart-pause">Restart Level</button>
+              <button type="button" class="btn btn-secondary" id="btn-menu-pause">Return to Title</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Complete Overlay -->
+        <section class="overlay hidden" id="overlay-level-complete">
+          <div class="plaque">
+            <p class="eyebrow">ALIGNMENT ACHIEVED</p>
+            <h2 id="complete-title">Level I Complete</h2>
+            <div class="summary-grid">
+              <div><span>Score</span><strong id="complete-score">0</strong></div>
+              <div><span>Time Bonus</span><strong id="complete-bonus">0</strong></div>
+              <div><span>Nodes Charged</span><strong id="complete-nodes">0</strong></div>
+            </div>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-next-level">Next Level</button>
+              <button type="button" class="btn btn-secondary" id="btn-replay-level">Replay</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section class="overlay hidden" id="overlay-gameover">
+          <div class="plaque">
+            <p class="eyebrow">ECLIPSE EXPIRED</p>
+            <h2>Time Depleted</h2>
+            <p class="plaque-desc" id="gameover-reason">The celestial window closed before all collectors reached full charge.</p>
+            <div class="summary-grid">
+              <div><span>Score</span><strong id="gameover-score">0</strong></div>
+              <div><span>Collectors</span><strong id="gameover-collectors">0/2</strong></div>
+            </div>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-retry">Retry Level</button>
+              <button type="button" class="btn btn-secondary" id="btn-menu-gameover">Title</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Victory Overlay -->
+        <section class="overlay hidden" id="overlay-victory">
+          <div class="plaque">
+            <p class="eyebrow">GRAND CONJUNCTION</p>
+            <h2>All Levels Aligned</h2>
+            <p class="plaque-desc">The brass orrery sings in full solar harmony. Both heliostat configurations are calibrated.</p>
+            <div class="summary-grid">
+              <div><span>Final Score</span><strong id="victory-score">0</strong></div>
+              <div><span>Nodes Charged</span><strong id="victory-nodes">0</strong></div>
+            </div>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-play-again">Play Again</button>
+              <button type="button" class="btn btn-secondary" id="btn-menu-victory">Title</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="control-bar">
+      <div class="controls-hint">
+        <span><kbd>Mouse</kbd> / <kbd>A</kbd><kbd>D</kbd> Mirror Angle</span>
+        <span><kbd>W</kbd><kbd>S</kbd> Epicycle Phase</span>
+        <span><kbd>Space</kbd> Retrograde Brake</span>
+        <span><kbd>P</kbd> Pause</span>
+        <span><kbd>R</kbd> Reset</span>
+      </div>
+      <div class="toolbar">
+        <span class="phase-indicator" id="hud-brake">BRAKE READY</span>
+        <button type="button" class="btn-icon" id="btn-mute" aria-label="Toggle audio" title="Toggle audio">Sound: On</button>
+        <button type="button" class="btn-icon" id="btn-pause" aria-label="Pause game" title="Pause (P)">Pause</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

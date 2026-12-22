@@ -1,0 +1,524 @@
+import { CANVAS_WIDTH, CANVAS_HEIGHT, COLORS } from './config.js';
+
+export class OrreryRenderer {
+  constructor(ctx) {
+    this.ctx = ctx;
+    this.stars = this.createStarfield(95);
+  }
+
+  createStarfield(count) {
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: ((i * 197.3) % CANVAS_WIDTH),
+        y: ((i * 131.7 + 47) % CANVAS_HEIGHT),
+        r: (i % 3 === 0 ? 1.5 : 0.9),
+        phase: i * 0.73,
+      });
+    }
+    return stars;
+  }
+
+  render(state) {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    this.drawBackdrop(state.time, state.brakeActive);
+    this.drawAstrolabeRings(state.time, state.brakeActive);
+
+    if (state.level) {
+      for (const rail of state.level.rails) {
+        this.drawMechanicalRail(rail);
+      }
+      for (const arm of state.level.retrogradeArms) {
+        this.drawRetrogradeArm(arm, state.brakeActive);
+      }
+      for (const node of state.level.nodes) {
+        this.drawChargedNode(node);
+      }
+      for (const collector of state.level.collectors) {
+        this.drawLightCollector(collector);
+      }
+      this.drawBeamSegments(state.beamSegments);
+      for (const heliostat of state.level.heliostats) {
+        this.drawEpicycleArm(heliostat, state.time);
+      }
+      this.drawSolarBeacon(state.level.beacon, state.time);
+      this.drawParticles(state.particles);
+    }
+
+    this.drawVignette();
+  }
+
+  drawBackdrop(time, brakeActive) {
+    const ctx = this.ctx;
+    const grad = ctx.createRadialGradient(
+      CANVAS_WIDTH * 0.38,
+      CANVAS_HEIGHT * 0.5,
+      30,
+      CANVAS_WIDTH * 0.5,
+      CANVAS_HEIGHT * 0.5,
+      CANVAS_WIDTH * 0.75
+    );
+    grad.addColorStop(0, brakeActive ? '#12243a' : COLORS.bgInner);
+    grad.addColorStop(1, COLORS.bgOuter);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    for (const s of this.stars) {
+      const alpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 1.4 + s.phase));
+      ctx.fillStyle = `rgba(243, 230, 200, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawAstrolabeRings(time, brakeActive) {
+    const ctx = this.ctx;
+    const cx = 420;
+    const cy = 250;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    const rings = [
+      { r: 108, dash: [4, 10], speed: 0.05, alpha: 0.16 },
+      { r: 185, dash: [18, 8], speed: -0.03, alpha: 0.18 },
+      { r: 265, dash: [2, 8], speed: 0.02, alpha: 0.14 },
+    ];
+
+    for (const ring of rings) {
+      ctx.save();
+      ctx.rotate(time * ring.speed);
+      ctx.strokeStyle = brakeActive
+        ? `rgba(92, 225, 230, ${ring.alpha + 0.08})`
+        : `rgba(200, 155, 60, ${ring.alpha})`;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash(ring.dash);
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle degree ticks on outer ring
+    ctx.strokeStyle = 'rgba(200, 155, 60, 0.16)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const inner = i % 3 === 0 ? 176 : 181;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+      ctx.lineTo(Math.cos(a) * 185, Math.sin(a) * 185);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawMechanicalRail(rail) {
+    const ctx = this.ctx;
+    const angle = Math.atan2(rail.y2 - rail.y1, rail.x2 - rail.x1);
+    const len = Math.hypot(rail.x2 - rail.x1, rail.y2 - rail.y1);
+
+    ctx.save();
+    ctx.translate(rail.x1, rail.y1);
+    ctx.rotate(angle);
+
+    // Rail bed shadow
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+    ctx.lineWidth = rail.gauge + 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
+
+    // Copper track bars
+    ctx.strokeStyle = COLORS.copper;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -rail.gauge * 0.45);
+    ctx.lineTo(len, -rail.gauge * 0.45);
+    ctx.moveTo(0, rail.gauge * 0.45);
+    ctx.lineTo(len, rail.gauge * 0.45);
+    ctx.stroke();
+
+    // Cross-ties
+    ctx.strokeStyle = COLORS.brassDark;
+    ctx.lineWidth = 2;
+    const steps = Math.max(4, Math.floor(len / 18));
+    for (let i = 0; i <= steps; i++) {
+      const x = (i / steps) * len;
+      ctx.beginPath();
+      ctx.moveTo(x, -rail.gauge * 0.55);
+      ctx.lineTo(x, rail.gauge * 0.55);
+      ctx.stroke();
+    }
+
+    // End caps
+    for (const ex of [0, len]) {
+      ctx.fillStyle = COLORS.brassMid;
+      ctx.beginPath();
+      ctx.arc(ex, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = COLORS.brassDark;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawRetrogradeArm(arm, brakeActive) {
+    const ctx = this.ctx;
+
+    // Orbit guide
+    ctx.save();
+    ctx.strokeStyle = brakeActive ? 'rgba(92, 225, 230, 0.25)' : 'rgba(224, 108, 77, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.arc(arm.cx, arm.cy, arm.armLength, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Strut arm
+    ctx.strokeStyle = COLORS.copperDark;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(arm.cx, arm.cy);
+    ctx.lineTo(arm.x, arm.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = COLORS.copper;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(arm.cx, arm.cy);
+    ctx.lineTo(arm.x, arm.y);
+    ctx.stroke();
+
+    // Center hub
+    ctx.fillStyle = COLORS.brassDark;
+    ctx.beginPath();
+    ctx.arc(arm.cx, arm.cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eclipse occluder disc
+    const grad = ctx.createRadialGradient(arm.x - 5, arm.y - 5, 2, arm.x, arm.y, arm.discRadius);
+    grad.addColorStop(0, '#3e2d25');
+    grad.addColorStop(0.7, '#1a1210');
+    grad.addColorStop(1, '#0d0908');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(arm.x, arm.y, arm.discRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = brakeActive ? COLORS.cyan : COLORS.danger;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Small brass inner ring
+    ctx.strokeStyle = 'rgba(200, 155, 60, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(arm.x, arm.y, arm.discRadius * 0.55, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  drawChargedNode(node) {
+    const ctx = this.ctx;
+    const glowR = node.radius + 14 + Math.sin(node.pulse) * 3;
+    const glow = ctx.createRadialGradient(node.x, node.y, 2, node.x, node.y, glowR);
+
+    if (node.activated) {
+      glow.addColorStop(0, 'rgba(92, 225, 230, 0.65)');
+      glow.addColorStop(1, 'rgba(92, 225, 230, 0)');
+    } else if (node.isLit || node.charge > 0) {
+      glow.addColorStop(0, 'rgba(255, 207, 86, 0.55)');
+      glow.addColorStop(1, 'rgba(255, 207, 86, 0)');
+    } else {
+      glow.addColorStop(0, 'rgba(92, 225, 230, 0.22)');
+      glow.addColorStop(1, 'rgba(92, 225, 230, 0)');
+    }
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Housing ring
+    ctx.fillStyle = '#0e1b2d';
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = node.activated ? COLORS.cyan : COLORS.brassMid;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Charge arc
+    if (node.charge > 0) {
+      ctx.strokeStyle = node.activated ? COLORS.cyan : COLORS.solarMid;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(
+        node.x,
+        node.y,
+        node.radius + 4,
+        -Math.PI / 2,
+        -Math.PI / 2 + node.charge * Math.PI * 2
+      );
+      ctx.stroke();
+    }
+
+    // Core diamond
+    ctx.save();
+    ctx.translate(node.x, node.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = node.activated ? COLORS.cyan : node.isLit ? COLORS.solarCore : '#4c7b88';
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.restore();
+  }
+
+  drawLightCollector(collector) {
+    const ctx = this.ctx;
+    const { x, y, radius, charge, completed, isLit } = collector;
+
+    if (completed || isLit || charge > 0) {
+      const r = radius + 16;
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      if (completed) {
+        g.addColorStop(0, 'rgba(123, 224, 155, 0.65)');
+        g.addColorStop(1, 'rgba(123, 224, 155, 0)');
+      } else {
+        g.addColorStop(0, 'rgba(255, 207, 86, 0.55)');
+        g.addColorStop(1, 'rgba(255, 207, 86, 0)');
+      }
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Carriage base
+    ctx.fillStyle = '#1b1d26';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass rim
+    ctx.strokeStyle = completed ? COLORS.chargedGreen : COLORS.brassLight;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Inner lens
+    ctx.fillStyle = completed
+      ? COLORS.chargedGreen
+      : isLit
+        ? COLORS.solarMid
+        : `rgba(255, 207, 86, ${(0.14 + charge * 0.55).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Diegetic charge ring
+    if (charge > 0) {
+      ctx.strokeStyle = completed ? COLORS.chargedGreen : COLORS.solarCore;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + 5, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  drawEpicycleArm(arm) {
+    const ctx = this.ctx;
+
+    // Primary orbit ring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200, 155, 60, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.arc(arm.cx, arm.cy, arm.primaryRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Primary arm
+    ctx.strokeStyle = COLORS.brassDark;
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(arm.cx, arm.cy);
+    ctx.lineTo(arm.elbowX, arm.elbowY);
+    ctx.stroke();
+
+    ctx.strokeStyle = COLORS.brassMid;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(arm.cx, arm.cy);
+    ctx.lineTo(arm.elbowX, arm.elbowY);
+    ctx.stroke();
+
+    // Secondary epicycle arm
+    ctx.strokeStyle = COLORS.brassDark;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(arm.elbowX, arm.elbowY);
+    ctx.lineTo(arm.mirrorX, arm.mirrorY);
+    ctx.stroke();
+
+    ctx.strokeStyle = COLORS.brassLight;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(arm.elbowX, arm.elbowY);
+    ctx.lineTo(arm.mirrorX, arm.mirrorY);
+    ctx.stroke();
+
+    // Pivot & elbow gears
+    this.drawGearHub(arm.cx, arm.cy, 10, COLORS.brassMid);
+    this.drawGearHub(arm.elbowX, arm.elbowY, 7, COLORS.copper);
+
+    // Mirror plate
+    const seg = arm.getMirrorSegment();
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    // Brass backing frame
+    ctx.strokeStyle = arm.isPlayerControlled ? COLORS.brassLight : COLORS.brassMid;
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+
+    // Reflective glass face
+    ctx.strokeStyle = arm.isPlayerControlled ? '#d8fbff' : '#a8d9e8';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+
+    // Center mount cap
+    ctx.fillStyle = arm.isPlayerControlled ? COLORS.cyan : COLORS.brassLight;
+    ctx.beginPath();
+    ctx.arc(arm.mirrorX, arm.mirrorY, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawGearHub(x, y, r, color) {
+    const ctx = this.ctx;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.brassDark;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#1b1307';
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawSolarBeacon(beacon, time) {
+    const ctx = this.ctx;
+    const pulse = 1 + 0.08 * Math.sin(time * 4);
+    const glowR = beacon.radius * 2.7 * pulse;
+
+    const grad = ctx.createRadialGradient(beacon.x, beacon.y, 4, beacon.x, beacon.y, glowR);
+    grad.addColorStop(0, COLORS.solarCore);
+    grad.addColorStop(0.32, 'rgba(255, 207, 86, 0.72)');
+    grad.addColorStop(1, 'rgba(255, 165, 38, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(beacon.x, beacon.y, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass mount ring
+    ctx.fillStyle = COLORS.brassDark;
+    ctx.beginPath();
+    ctx.arc(beacon.x, beacon.y, beacon.radius + 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.brassLight;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Sun core
+    ctx.fillStyle = COLORS.solarMid;
+    ctx.beginPath();
+    ctx.arc(beacon.x, beacon.y, beacon.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COLORS.solarCore;
+    ctx.beginPath();
+    ctx.arc(beacon.x, beacon.y, beacon.radius * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawBeamSegments(segments) {
+    if (!segments || segments.length === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineCap = 'round';
+
+    for (const seg of segments) {
+      // Outer bloom
+      ctx.strokeStyle = 'rgba(255, 207, 86, 0.25)';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+
+      // Inner amber beam
+      ctx.strokeStyle = 'rgba(255, 207, 86, 0.85)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+
+      // Hot white core
+      ctx.strokeStyle = COLORS.solarCore;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(seg.x1, seg.y1);
+      ctx.lineTo(seg.x2, seg.y2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawParticles(particles) {
+    const ctx = this.ctx;
+    for (const p of particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  drawVignette() {
+    const ctx = this.ctx;
+    const g = ctx.createRadialGradient(
+      CANVAS_WIDTH * 0.5,
+      CANVAS_HEIGHT * 0.5,
+      CANVAS_HEIGHT * 0.38,
+      CANVAS_WIDTH * 0.5,
+      CANVAS_HEIGHT * 0.5,
+      CANVAS_WIDTH * 0.65
+    );
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(3,5,12,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  }
+}

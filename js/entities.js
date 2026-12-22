@@ -1,0 +1,242 @@
+import { clamp } from './utils.js';
+
+export class SolarBeacon {
+  constructor({ x, y, angle = 0, radius = 22 }) {
+    this.x = x;
+    this.y = y;
+    this.angle = angle;
+    this.radius = radius;
+  }
+}
+
+export class MechanicalRail {
+  constructor({ x1, y1, x2, y2, gauge = 10 }) {
+    this.x1 = x1;
+    this.y1 = y1;
+    this.x2 = x2;
+    this.y2 = y2;
+    this.gauge = gauge;
+  }
+
+  sample(t) {
+    const u = clamp(t, 0, 1);
+    return {
+      x: this.x1 + (this.x2 - this.x1) * u,
+      y: this.y1 + (this.y2 - this.y1) * u,
+    };
+  }
+}
+
+export class LightCollector {
+  constructor({
+    id,
+    rail,
+    t = 0.5,
+    speed = 0.18,
+    dir = 1,
+    radius = 20,
+    chargeRate = 0.42,
+    decayRate = 0.04,
+  }) {
+    this.id = id;
+    this.rail = rail;
+    this.t = t;
+    this.speed = speed;
+    this.dir = dir;
+    this.radius = radius;
+    this.chargeRate = chargeRate;
+    this.decayRate = decayRate;
+    this.charge = 0; // 0..1
+    this.completed = false;
+    this.isLit = false;
+    this.x = 0;
+    this.y = 0;
+    this.syncPosition();
+  }
+
+  syncPosition() {
+    const pos = this.rail.sample(this.t);
+    this.x = pos.x;
+    this.y = pos.y;
+  }
+
+  update(dt, timeScale = 1) {
+    if (!this.completed) {
+      this.t += this.dir * this.speed * dt * timeScale;
+      if (this.t >= 1) {
+        this.t = 1;
+        this.dir = -1;
+      } else if (this.t <= 0) {
+        this.t = 0;
+        this.dir = 1;
+      }
+      this.syncPosition();
+    }
+
+    if (this.isLit && !this.completed) {
+      this.charge = clamp(this.charge + this.chargeRate * dt, 0, 1);
+      if (this.charge >= 1) {
+        this.completed = true;
+        return 'completed';
+      }
+    } else if (!this.completed && this.charge > 0) {
+      this.charge = clamp(this.charge - this.decayRate * dt, 0, 1);
+    }
+    return null;
+  }
+}
+
+export class ChargedNode {
+  constructor({ id, x, y, radius = 16, chargeRate = 0.7 }) {
+    this.id = id;
+    this.x = x;
+    this.y = y;
+    this.radius = radius;
+    this.chargeRate = chargeRate;
+    this.charge = 0; // 0..1
+    this.activated = false;
+    this.isLit = false;
+    this.pulse = 0;
+  }
+
+  update(dt) {
+    this.pulse += dt * (this.activated ? 4.2 : 1.8);
+    if (this.isLit && !this.activated) {
+      this.charge = clamp(this.charge + this.chargeRate * dt, 0, 1);
+      if (this.charge >= 1) {
+        this.activated = true;
+        return 'activated';
+      }
+    } else if (!this.activated && this.charge > 0) {
+      this.charge = clamp(this.charge - 0.1 * dt, 0, 1);
+    }
+    return null;
+  }
+}
+
+export class EpicycleArm {
+  constructor({
+    id,
+    cx,
+    cy,
+    primaryRadius = 70,
+    primaryAngle = 0,
+    primarySpeed = 0.35,
+    secondaryRadius = 32,
+    secondaryAngle = 0,
+    secondarySpeed = -0.8,
+    mirrorLength = 78,
+    mirrorAngle = -Math.PI / 4,
+    isPlayerControlled = false,
+  }) {
+    this.id = id;
+    this.cx = cx;
+    this.cy = cy;
+    this.primaryRadius = primaryRadius;
+    this.primaryAngle = primaryAngle;
+    this.primarySpeed = primarySpeed;
+    this.secondaryRadius = secondaryRadius;
+    this.secondaryAngle = secondaryAngle;
+    this.secondarySpeed = secondarySpeed;
+    this.mirrorLength = mirrorLength;
+    this.mirrorAngle = mirrorAngle;
+    this.isPlayerControlled = isPlayerControlled;
+
+    this.elbowX = cx;
+    this.elbowY = cy;
+    this.mirrorX = cx;
+    this.mirrorY = cy;
+    this.syncKinematics();
+  }
+
+  syncKinematics() {
+    this.elbowX = this.cx + Math.cos(this.primaryAngle) * this.primaryRadius;
+    this.elbowY = this.cy + Math.sin(this.primaryAngle) * this.primaryRadius;
+    this.mirrorX = this.elbowX + Math.cos(this.secondaryAngle) * this.secondaryRadius;
+    this.mirrorY = this.elbowY + Math.sin(this.secondaryAngle) * this.secondaryRadius;
+  }
+
+  update(dt, timeScale = 1, phaseNudge = 0) {
+    const scale = timeScale;
+    this.primaryAngle += (this.primarySpeed * scale + phaseNudge * 0.6) * dt;
+    this.secondaryAngle += (this.secondarySpeed * scale - phaseNudge * 1.1) * dt;
+    this.syncKinematics();
+  }
+
+  getMirrorSegment() {
+    const half = this.mirrorLength * 0.5;
+    const dx = Math.cos(this.mirrorAngle) * half;
+    const dy = Math.sin(this.mirrorAngle) * half;
+    return {
+      x1: this.mirrorX - dx,
+      y1: this.mirrorY - dy,
+      x2: this.mirrorX + dx,
+      y2: this.mirrorY + dy,
+    };
+  }
+}
+
+export class RetrogradeArm {
+  constructor({
+    id,
+    cx,
+    cy,
+    armLength = 135,
+    angle = 0,
+    speed = -0.55,
+    discRadius = 18,
+    wobbleAmp = 0.25,
+    wobbleSpeed = 1.4,
+  }) {
+    this.id = id;
+    this.cx = cx;
+    this.cy = cy;
+    this.armLength = armLength;
+    this.angle = angle;
+    this.speed = speed;
+    this.discRadius = discRadius;
+    this.wobbleAmp = wobbleAmp;
+    this.wobbleSpeed = wobbleSpeed;
+    this.clock = 0;
+    this.x = cx;
+    this.y = cy;
+    this.syncPosition();
+  }
+
+  syncPosition() {
+    const effectiveAngle = this.angle + Math.sin(this.clock * this.wobbleSpeed) * this.wobbleAmp;
+    this.x = this.cx + Math.cos(effectiveAngle) * this.armLength;
+    this.y = this.cy + Math.sin(effectiveAngle) * this.armLength;
+  }
+
+  update(dt, timeScale = 1) {
+    this.clock += dt * timeScale;
+    this.angle += this.speed * dt * timeScale;
+    this.syncPosition();
+  }
+}
+
+export class Particle {
+  constructor({ x, y, vx, vy, life = 0.45, size = 2.5, color = '#ffcf56' }) {
+    this.x = x;
+    this.y = y;
+    this.vx = vx;
+    this.vy = vy;
+    this.life = life;
+    this.maxLife = life;
+    this.size = size;
+    this.color = color;
+  }
+
+  update(dt) {
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.life -= dt;
+  }
+
+  get alive() {
+    return this.life > 0;
+  }
+}

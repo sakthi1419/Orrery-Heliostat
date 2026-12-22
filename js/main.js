@@ -1,0 +1,137 @@
+import { CANVAS_WIDTH, CANVAS_HEIGHT } from './config.js';
+import { OrreryEngine } from './engine.js';
+
+const canvas = document.getElementById('game-canvas');
+
+const hudLevel = document.getElementById('hud-level');
+const hudCollectors = document.getElementById('hud-collectors');
+const hudScore = document.getElementById('hud-score');
+const hudTimer = document.getElementById('hud-timer');
+const hudBrake = document.getElementById('hud-brake');
+
+const overlays = {
+  menu: document.getElementById('overlay-menu'),
+  paused: document.getElementById('overlay-pause'),
+  level_complete: document.getElementById('overlay-level-complete'),
+  game_over: document.getElementById('overlay-gameover'),
+  victory: document.getElementById('overlay-victory'),
+};
+
+const completeTitle = document.getElementById('complete-title');
+const completeScore = document.getElementById('complete-score');
+const completeBonus = document.getElementById('complete-bonus');
+const completeNodes = document.getElementById('complete-nodes');
+
+const gameoverScore = document.getElementById('gameover-score');
+const gameoverCollectors = document.getElementById('gameover-collectors');
+
+const victoryScore = document.getElementById('victory-score');
+const victoryNodes = document.getElementById('victory-nodes');
+
+function showOverlay(mode) {
+  Object.entries(overlays).forEach(([key, el]) => {
+    el.classList.toggle('hidden', key !== mode);
+  });
+}
+
+function updateHud(snap) {
+  hudLevel.textContent = snap.levelRoman;
+  hudCollectors.textContent = `${snap.collectorsDone}/${snap.collectorsTotal}`;
+  hudScore.textContent = String(snap.score);
+  hudTimer.textContent = snap.timeLeft.toFixed(1);
+  hudTimer.classList.toggle('low-time', snap.timeLeft <= 15);
+
+  if (snap.brakeActive) {
+    hudBrake.textContent = 'BRAKE ENGAGED';
+    hudBrake.classList.remove('cooling');
+  } else if (snap.brakeCooldown > 0) {
+    hudBrake.textContent = `BRAKE ${snap.brakeCooldown.toFixed(1)}s`;
+    hudBrake.classList.add('cooling');
+  } else {
+    hudBrake.textContent = 'BRAKE READY';
+    hudBrake.classList.remove('cooling');
+  }
+}
+
+const engine = new OrreryEngine(canvas, {
+  onHudUpdate: updateHud,
+  onModeChange: (mode, snap) => {
+    showOverlay(mode);
+    if (mode === 'level_complete') {
+      completeTitle.textContent = `Level ${snap.levelRoman} Complete`;
+      completeScore.textContent = String(snap.score);
+      completeBonus.textContent = `+${snap.timeBonus}`;
+      completeNodes.textContent = String(snap.nodesChargedLevel);
+    } else if (mode === 'game_over') {
+      gameoverScore.textContent = String(snap.score);
+      gameoverCollectors.textContent = `${snap.collectorsDone}/${snap.collectorsTotal}`;
+    } else if (mode === 'victory') {
+      victoryScore.textContent = String(snap.score);
+      victoryNodes.textContent = String(snap.totalNodesCharged);
+    }
+  },
+});
+
+// Buttons
+document.getElementById('btn-play').addEventListener('click', () => {
+  engine.startLevel(0, true);
+});
+
+document.querySelectorAll('[data-start-level]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.getAttribute('data-start-level'));
+    engine.startLevel(idx, true);
+  });
+});
+
+document.getElementById('btn-resume').addEventListener('click', () => engine.togglePause());
+document.getElementById('btn-restart-pause').addEventListener('click', () => engine.restartLevel());
+document.getElementById('btn-menu-pause').addEventListener('click', () => engine.returnToMenu());
+
+document.getElementById('btn-next-level').addEventListener('click', () => engine.nextLevel());
+document.getElementById('btn-replay-level').addEventListener('click', () => engine.restartLevel());
+
+document.getElementById('btn-retry').addEventListener('click', () => engine.restartLevel());
+document.getElementById('btn-menu-gameover').addEventListener('click', () => engine.returnToMenu());
+
+document.getElementById('btn-play-again').addEventListener('click', () => engine.startLevel(0, true));
+document.getElementById('btn-menu-victory').addEventListener('click', () => engine.returnToMenu());
+
+const btnMute = document.getElementById('btn-mute');
+btnMute.addEventListener('click', () => {
+  const muted = engine.toggleMute();
+  btnMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => engine.togglePause());
+
+// Keyboard input
+window.addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+    e.preventDefault();
+  }
+  engine.handleKeyDown(e.code);
+});
+
+window.addEventListener('keyup', (e) => {
+  engine.handleKeyUp(e.code);
+});
+
+// Pointer / Touch aim mapped to logical 800x500 canvas coordinates
+function forwardPointer(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = ((clientX - rect.left) / rect.width) * CANVAS_WIDTH;
+  const y = ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
+  engine.handlePointerMove(x, y);
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  forwardPointer(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  forwardPointer(e.clientX, e.clientY);
+});
+
+engine.start();
