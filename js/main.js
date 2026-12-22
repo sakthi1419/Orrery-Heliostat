@@ -107,7 +107,7 @@ document.getElementById('btn-pause').addEventListener('click', () => engine.togg
 
 // Keyboard input
 window.addEventListener('keydown', (e) => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+  if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
   }
   engine.handleKeyDown(e.code);
@@ -118,20 +118,26 @@ window.addEventListener('keyup', (e) => {
 });
 
 // Pointer / Touch aim mapped to logical 800x500 canvas coordinates
-function forwardPointer(clientX, clientY) {
+function mapPointerToCanvas(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const x = ((clientX - rect.left) / rect.width) * CANVAS_WIDTH;
-  const y = ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT;
-  engine.handlePointerMove(x, y);
+  if (!rect.width || !rect.height) return null;
+  return {
+    x: ((clientX - rect.left) / rect.width) * CANVAS_WIDTH,
+    y: ((clientY - rect.top) / rect.height) * CANVAS_HEIGHT,
+  };
 }
 
 canvas.addEventListener('pointermove', (e) => {
-  forwardPointer(e.clientX, e.clientY);
+  const pt = mapPointerToCanvas(e.clientX, e.clientY);
+  if (pt) engine.handlePointerMove(pt.x, pt.y);
 });
 
 canvas.addEventListener('pointerdown', (e) => {
-  forwardPointer(e.clientX, e.clientY);
+  const pt = mapPointerToCanvas(e.clientX, e.clientY);
+  if (pt) {
+    engine.handlePointerDown(pt.x, pt.y);
+    engine.handlePointerMove(pt.x, pt.y);
+  }
 });
 
 engine.start();

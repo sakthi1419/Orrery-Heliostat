@@ -37,6 +37,11 @@ export class OrreryEngine {
     this.particles = [];
     this.keys = new Set();
 
+    // Player interaction & selection state
+    this.pointer = { x: 400, y: 250, active: false };
+    this.hoveredTarget = null; // { type: 'heliostat' | 'node', id, x, y, radius }
+    this.selectedHeliostatIndex = 0;
+
     this.rafId = null;
     this.lastFrameTime = 0;
     this.particleTimer = 0;
@@ -70,6 +75,8 @@ export class OrreryEngine {
     this.brakeCooldown = 0;
     this.particles = [];
     this.beamSegments = [];
+    this.selectedHeliostatIndex = 0;
+    this.hoveredTarget = null;
 
     if (resetCampaign) {
       this.totalScore = 0;
@@ -135,9 +142,12 @@ export class OrreryEngine {
   }
 
   handleKeyDown(code) {
+    if (typeof code !== 'string') return;
     this.keys.add(code);
     if (code === 'Space') {
       this.triggerBrake();
+    } else if (code === 'Tab' && this.mode === 'playing' && this.level && this.level.heliostats.length > 1) {
+      this.cycleHeliostat();
     } else if (code === 'KeyP' || code === 'Escape') {
       this.togglePause();
     } else if (code === 'KeyR' && (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'game_over')) {
@@ -149,13 +159,91 @@ export class OrreryEngine {
     this.keys.delete(code);
   }
 
+  clampCanvasPoint(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+    return {
+      x: Math.max(0, Math.min(800, x)),
+      y: Math.max(0, Math.min(500, y)),
+    };
+  }
+
+  getSelectedHeliostat() {
+    if (!this.level || !this.level.heliostats.length) return null;
+    const safeIdx = this.selectedHeliostatIndex % this.level.heliostats.length;
+    return this.level.heliostats[safeIdx] || this.level.heliostats.find((h) => h.isPlayerControlled) || null;
+  }
+
+  cycleHeliostat() {
+    if (!this.level || !this.level.heliostats.length) return;
+    this.selectedHeliostatIndex = (this.selectedHeliostatIndex + 1) % this.level.heliostats.length;
+    const h = this.getSelectedHeliostat();
+    if (h) {
+      this.spawnBurst(h.mirrorX, h.mirrorY, '#5ce1e6', 8);
+      this.sound.playTone(580, 0.08, 'sine', 0.05);
+    }
+  }
+
+  hitTestInteractive(x, y) {
+    if (!this.level) return null;
+
+    // Heliostat mirrors
+    for (let i = 0; i < this.level.heliostats.length; i++) {
+      const h = this.level.heliostats[i];
+      if (Math.hypot(x - h.mirrorX, y - h.mirrorY) <= h.mirrorLength * 0.55) {
+        return { type: 'heliostat', id: h.id, index: i, x: h.mirrorX, y: h.mirrorY, radius: h.mirrorLength * 0.52 };
+      }
+    }
+
+    // Charged relay nodes
+    for (const node of this.level.nodes) {
+      if (Math.hypot(x - node.x, y - node.y) <= node.radius + 10) {
+        return { type: 'node', id: node.id, entity: node, x: node.x, y: node.y, radius: node.radius + 8 };
+      }
+    }
+
+    return null;
+  }
+
+  handlePointerDown(canvasX, canvasY) {
+    if (this.mode !== 'playing' || !this.level) return;
+    const pt = this.clampCanvasPoint(canvasX, canvasY);
+    if (!pt) return;
+
+    this.pointer = { x: pt.x, y: pt.y, active: true };
+    const hit = this.hitTestInteractive(pt.x, pt.y);
+    if (!hit) return;
+
+    if (hit.type === 'heliostat') {
+      this.selectedHeliostatIndex = hit.index;
+      this.spawnBurst(hit.x, hit.y, '#5ce1e6', 10);
+      this.sound.playTone(620, 0.08, 'triangle', 0.05);
+    } else if (hit.type === 'node') {
+      const color = hit.entity.activated ? '#5ce1e6' : '#ffcf56';
+      this.spawnBurst(hit.x, hit.y, color, 8);
+      this.sound.playTone(hit.entity.activated ? 740 : 420, 0.09, 'sine', 0.04);
+    }
+  }
+
   handlePointerMove(canvasX, canvasY) {
     if (this.mode !== 'playing' || !this.level) return;
-    const playerMirror = this.level.heliostats.find((h) => h.isPlayerControlled);
-    if (!playerMirror) return;
-    // Aim mirror normal/plate intuitively toward pointer relative to mirror center
-    const angle = Math.atan2(canvasY - playerMirror.mirrorY, canvasX - playerMirror.mirrorX);
-    playerMirror.mirrorAngle = angle + Math.PI / 2;
+    const pt = this.clampCanvasPoint(canvasX, canvasY);
+    if (!pt) return;
+
+    this.pointer = { x: pt.x, y: pt.y, active: true };
+    this.hoveredTarget = this.hitTestInteractive(pt.x, pt.y);
+
+    const activeMirror = this.getSelectedHeliostat();
+    if (!activeMirror) return;
+    const dx = pt.x - activeMirror.mirrorX;
+    const dy = pt.y - activeMirror.mirrorY;
+    if (Math.hypot(dx, dy) < 8) return; // Prevent jitter near mirror center
+
+    // Smooth angular interpolation toward pointer
+    const targetAngle = Math.atan2(dy, dx) + Math.PI / 2;
+    let diff = (targetAngle - activeMirror.mirrorAngle) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    activeMirror.mirrorAngle += diff * 0.35;
   }
 
   update(dt) {
@@ -184,7 +272,7 @@ export class OrreryEngine {
     const timeScale = this.brakeRemaining > 0 ? 0.25 : 1;
 
     // Player mirror keyboard controls
-    const playerMirror = this.level.heliostats.find((h) => h.isPlayerControlled);
+    const playerMirror = this.getSelectedHeliostat();
     let phaseNudge = 0;
     if (playerMirror) {
       if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) {
