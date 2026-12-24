@@ -39,8 +39,12 @@ export class OrreryRenderer {
       for (const rail of state.level.rails) {
         this.drawMechanicalRail(rail);
       }
-      for (const arm of state.level.retrogradeArms) {
-        this.drawRetrogradeArm(arm, state.brakeActive);
+      if (state.level.retrogradeEnabled !== false) {
+        for (const arm of state.level.retrogradeArms) {
+          if (arm.enabled) {
+            this.drawRetrogradeArm(arm, state.brakeActive);
+          }
+        }
       }
       for (const node of state.level.nodes) {
         this.drawChargedNode(node);

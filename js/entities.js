@@ -221,6 +221,9 @@ export class RetrogradeArm {
     discRadius = 18,
     wobbleAmp = 0.25,
     wobbleSpeed = 1.4,
+    reverseInterval = 7.5,
+    warningWindow = 1.4,
+    enabled = true,
   }) {
     this.id = id;
     this.cx = cx;
@@ -228,9 +231,15 @@ export class RetrogradeArm {
     this.armLength = armLength;
     this.angle = angle;
     this.speed = speed;
+    this.direction = 1;
     this.discRadius = discRadius;
     this.wobbleAmp = wobbleAmp;
     this.wobbleSpeed = wobbleSpeed;
+    this.reverseInterval = reverseInterval;
+    this.warningWindow = warningWindow;
+    this.reverseTimer = reverseInterval;
+    this.warningActive = false;
+    this.enabled = enabled;
     this.clock = 0;
     this.x = cx;
     this.y = cy;
@@ -243,10 +252,33 @@ export class RetrogradeArm {
     this.y = this.cy + Math.sin(effectiveAngle) * this.armLength;
   }
 
+  intersectsCircle(x, y, r) {
+    if (!this.enabled) return false;
+    return Math.hypot(x - this.x, y - this.y) <= this.discRadius + r;
+  }
+
   update(dt, timeScale = 1) {
-    this.clock += dt * timeScale;
-    this.angle += this.speed * dt * timeScale;
+    if (!this.enabled) {
+      this.warningActive = false;
+      return null;
+    }
+    const scaledDt = dt * timeScale;
+    this.clock += scaledDt;
+    this.reverseTimer -= scaledDt;
+    this.warningActive = this.reverseInterval > 0 && this.reverseTimer <= this.warningWindow;
+
+    if (this.reverseInterval > 0 && this.reverseTimer <= 0) {
+      this.direction *= -1;
+      this.reverseTimer = this.reverseInterval;
+      this.warningActive = false;
+      this.angle += this.speed * this.direction * scaledDt;
+      this.syncPosition();
+      return 'reversed';
+    }
+
+    this.angle += this.speed * this.direction * scaledDt;
     this.syncPosition();
+    return null;
   }
 }
 

@@ -428,8 +428,15 @@ export class OrreryEngine {
     for (const heliostat of this.level.heliostats) {
       heliostat.update(dt, timeScale, heliostat.isPlayerControlled ? phaseNudge : 0);
     }
-    for (const arm of this.level.retrogradeArms) {
-      arm.update(dt, timeScale);
+    if (this.level.retrogradeEnabled !== false) {
+      for (const arm of this.level.retrogradeArms) {
+        if (!arm.enabled) continue;
+        const event = arm.update(dt, timeScale);
+        if (event === 'reversed' && this.mode === 'playing') {
+          this.spawnBurst(arm.x, arm.y, '#e06c4d', 10);
+          this.sound.playTone(210, 0.12, 'sawtooth', 0.04, 150);
+        }
+      }
     }
   }
 
@@ -459,10 +466,13 @@ export class OrreryEngine {
       }
 
       // Retrograde eclipse discs (occluders)
-      for (const arm of this.level.retrogradeArms) {
-        const hit = intersectRayCircle(ox, oy, dx, dy, arm.x, arm.y, arm.discRadius);
-        if (hit && (!bestHit || hit.t < bestHit.t)) {
-          bestHit = { ...hit, type: 'occluder' };
+      if (this.level.retrogradeEnabled !== false) {
+        for (const arm of this.level.retrogradeArms) {
+          if (!arm.enabled) continue;
+          const hit = intersectRayCircle(ox, oy, dx, dy, arm.x, arm.y, arm.discRadius);
+          if (hit && (!bestHit || hit.t < bestHit.t)) {
+            bestHit = { ...hit, type: 'occluder' };
+          }
         }
       }
 
