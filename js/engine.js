@@ -562,6 +562,22 @@ export class OrreryEngine {
     this.particles = this.particles.filter((p) => p.alive);
   }
 
+  getTutorialHint() {
+    if (this.mode !== 'playing' || this.levelIndex !== 0 || !this.level) return '';
+    const collector = this.level.collectors[0];
+    if (!collector || collector.completed) return '';
+    if (!collector.isLit && collector.charge < 0.1) {
+      return 'Step 1: Move mouse or press A / D to aim the mirror at the collector';
+    }
+    if (collector.isLit && collector.charge < 0.65) {
+      return 'Step 2: Hold the golden beam on the moving collector to charge it';
+    }
+    if (collector.charge >= 0.65) {
+      return 'Step 3: Almost aligned! Reach 100% to complete Tutorial Observatory';
+    }
+    return 'Re-align the heliostat mirror to keep the collector illuminated';
+  }
+
   render() {
     this.renderer.render({
       time: this.time,
@@ -571,6 +587,7 @@ export class OrreryEngine {
       particles: this.particles,
       brakeActive: this.brakeRemaining > 0,
       feedbackMessage: this.feedbackTimer > 0 ? this.feedbackMessage : '',
+      tutorialHint: this.getTutorialHint(),
     });
   }
 

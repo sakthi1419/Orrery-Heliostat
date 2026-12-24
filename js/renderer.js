@@ -62,9 +62,39 @@ export class OrreryRenderer {
 
     this.drawVignette();
 
+    if (state.tutorialHint) {
+      this.drawTutorialHint(state.tutorialHint);
+    }
+
     if (state.feedbackMessage) {
       this.drawFeedbackBanner(state.feedbackMessage);
     }
+  }
+
+  drawTutorialHint(message) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    const textW = ctx.measureText(message).width;
+    const padX = 14;
+    const boxW = textW + padX * 2;
+    const boxH = 26;
+    const x = (CANVAS_WIDTH - boxW) * 0.5;
+    const y = 14;
+
+    ctx.fillStyle = 'rgba(10, 18, 34, 0.84)';
+    ctx.strokeStyle = 'rgba(240, 203, 114, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = COLORS.parchment;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, CANVAS_WIDTH * 0.5, y + boxH * 0.5 + 0.5);
+    ctx.restore();
   }
 
   drawFeedbackBanner(message) {
