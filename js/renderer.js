@@ -57,6 +57,36 @@ export class OrreryRenderer {
     }
 
     this.drawVignette();
+
+    if (state.feedbackMessage) {
+      this.drawFeedbackBanner(state.feedbackMessage);
+    }
+  }
+
+  drawFeedbackBanner(message) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = '600 12px "Segoe UI", system-ui, sans-serif';
+    const textW = ctx.measureText(message).width;
+    const padX = 16;
+    const boxW = textW + padX * 2;
+    const boxH = 28;
+    const x = (CANVAS_WIDTH - boxW) * 0.5;
+    const y = CANVAS_HEIGHT - 44;
+
+    ctx.fillStyle = 'rgba(32, 12, 10, 0.88)';
+    ctx.strokeStyle = COLORS.danger;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd5c8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(message, CANVAS_WIDTH * 0.5, y + boxH * 0.5 + 0.5);
+    ctx.restore();
   }
 
   drawBackdrop(time, brakeActive) {

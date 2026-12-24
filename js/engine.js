@@ -43,6 +43,8 @@ export class OrreryEngine {
     this.hoveredTarget = null; // { type: 'heliostat' | 'node', id, x, y, radius }
     this.selectedHeliostatIndex = 0;
     this.selectedNode = null;
+    this.feedbackMessage = '';
+    this.feedbackTimer = 0;
 
     this.rafId = null;
     this.lastFrameTime = 0;
@@ -206,6 +208,34 @@ export class OrreryEngine {
     return null;
   }
 
+  setFeedback(msg, duration = 1.6) {
+    this.feedbackMessage = msg;
+    this.feedbackTimer = duration;
+  }
+
+  validateNodeMove(node, targetStation) {
+    if (!node || !targetStation || !this.level || !this.level.railNetwork) {
+      return { ok: false, reason: 'Invalid rail target' };
+    }
+    const net = this.level.railNetwork;
+    if (!node.stationId || !net.canMove(node.stationId, targetStation.id)) {
+      return { ok: false, reason: 'Not connected by a rail' };
+    }
+    for (const other of this.level.nodes) {
+      if (other === node) continue;
+      if (other.stationId === targetStation.id) {
+        return { ok: false, reason: 'Station already occupied' };
+      }
+      if (Math.hypot(targetStation.x - other.x, targetStation.y - other.y) < node.radius + other.radius) {
+        return { ok: false, reason: 'Nodes cannot overlap' };
+      }
+      if (other.stationId && other.polarity === node.polarity && net.canMove(targetStation.id, other.stationId)) {
+        return { ok: false, reason: `Same-charge (${node.polarity}) rail conflict` };
+      }
+    }
+    return { ok: true, reason: '' };
+  }
+
   handlePointerDown(canvasX, canvasY) {
     if (this.mode !== 'playing' || !this.level) return;
     const pt = this.clampCanvasPoint(canvasX, canvasY);
@@ -214,12 +244,12 @@ export class OrreryEngine {
     this.pointer = { x: pt.x, y: pt.y, active: true };
     const hit = this.hitTestInteractive(pt.x, pt.y);
 
-    // If a charged node is selected and the player clicks a connected empty rail station, move it
+    // If a charged node is selected and the player clicks a rail station, validate & move
     if (this.selectedNode && this.level.railNetwork && !hit) {
       const station = this.level.railNetwork.findNearestStation(pt.x, pt.y, 28);
-      if (station && this.selectedNode.stationId && this.level.railNetwork.canMove(this.selectedNode.stationId, station.id)) {
-        const occupied = this.level.nodes.some((n) => n !== this.selectedNode && n.stationId === station.id);
-        if (!occupied) {
+      if (station) {
+        const check = this.validateNodeMove(this.selectedNode, station);
+        if (check.ok) {
           this.selectedNode.moveTo(station.x, station.y, station.id);
           this.spawnBurst(station.x, station.y, '#5ce1e6', 10);
           this.sound.playTone(510, 0.09, 'triangle', 0.05);
@@ -227,6 +257,11 @@ export class OrreryEngine {
           this.selectedNode = null;
           return;
         }
+        // Invalid movement feedback
+        this.spawnBurst(station.x, station.y, '#e06c4d', 12);
+        this.sound.playTone(180, 0.14, 'sawtooth', 0.06, 120);
+        this.setFeedback(check.reason, 1.8);
+        return;
       }
     }
 
@@ -304,6 +339,9 @@ export class OrreryEngine {
     }
     if (this.brakeCooldown > 0) {
       this.brakeCooldown = Math.max(0, this.brakeCooldown - dt);
+    }
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
     }
     const timeScale = this.brakeRemaining > 0 ? 0.25 : 1;
 
@@ -522,6 +560,7 @@ export class OrreryEngine {
       beamSegments: this.beamSegments,
       particles: this.particles,
       brakeActive: this.brakeRemaining > 0,
+      feedbackMessage: this.feedbackTimer > 0 ? this.feedbackMessage : '',
     });
   }
 
