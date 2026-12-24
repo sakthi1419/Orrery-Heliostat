@@ -43,7 +43,7 @@ export class OrreryRenderer {
         this.drawChargedNode(node);
       }
       for (const collector of state.level.collectors) {
-        this.drawLightCollector(collector);
+        this.drawLightCollector(collector, state.time);
       }
       this.drawBeamSegments(state.beamSegments);
       for (const heliostat of state.level.heliostats) {
@@ -554,18 +554,19 @@ export class OrreryRenderer {
     ctx.restore();
   }
 
-  drawLightCollector(collector) {
+  drawLightCollector(collector, time = 0) {
     const ctx = this.ctx;
     const { x, y, radius, charge, completed, isLit } = collector;
+    const pulse = isLit && !completed ? Math.sin(time * 8) * 3.5 : 0;
 
     if (completed || isLit || charge > 0) {
-      const r = radius + 16;
+      const r = radius + 16 + pulse + (isLit ? 6 : 0);
       const g = ctx.createRadialGradient(x, y, 4, x, y, r);
       if (completed) {
-        g.addColorStop(0, 'rgba(123, 224, 155, 0.65)');
+        g.addColorStop(0, 'rgba(123, 224, 155, 0.7)');
         g.addColorStop(1, 'rgba(123, 224, 155, 0)');
       } else {
-        g.addColorStop(0, 'rgba(255, 207, 86, 0.55)');
+        g.addColorStop(0, isLit ? 'rgba(255, 224, 122, 0.75)' : 'rgba(255, 207, 86, 0.45)');
         g.addColorStop(1, 'rgba(255, 207, 86, 0)');
       }
       ctx.fillStyle = g;
@@ -581,9 +582,26 @@ export class OrreryRenderer {
     ctx.fill();
 
     // Brass rim
-    ctx.strokeStyle = completed ? COLORS.chargedGreen : COLORS.brassLight;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = completed ? COLORS.chargedGreen : isLit ? COLORS.solarCore : COLORS.brassLight;
+    ctx.lineWidth = isLit ? 3.5 : 3;
     ctx.stroke();
+
+    // Rotating aperture ticks when illuminated
+    if (isLit && !completed) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(time * 2.2);
+      ctx.strokeStyle = 'rgba(255, 246, 207, 0.75)';
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (radius - 6), Math.sin(a) * (radius - 6));
+        ctx.lineTo(Math.cos(a) * (radius - 1), Math.sin(a) * (radius - 1));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Inner lens
     ctx.fillStyle = completed
@@ -602,6 +620,17 @@ export class OrreryRenderer {
       ctx.beginPath();
       ctx.arc(x, y, radius + 5, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Status indicator (percentage while charging, checkmark when completed)
+    if (completed || charge > 0.02) {
+      ctx.save();
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#090d18';
+      ctx.fillText(completed ? '✓' : `${Math.round(charge * 100)}%`, x, y + 0.5);
+      ctx.restore();
     }
   }
 
