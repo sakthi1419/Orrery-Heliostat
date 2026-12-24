@@ -39,6 +39,8 @@ function showOverlay(mode) {
 function updateHud(snap) {
   hudLevel.textContent = snap.levelRoman;
   hudCollectors.textContent = `${snap.collectorsDone}/${snap.collectorsTotal}`;
+  if (hudIllum) hudIllum.textContent = `${snap.illuminationPct}%`;
+  if (hudNodes) hudNodes.textContent = `${snap.nodesChargedLevel}/${snap.nodesTotal}`;
   hudScore.textContent = String(snap.score);
   hudTimer.textContent = snap.timeLeft.toFixed(1);
   hudTimer.classList.toggle('low-time', snap.timeLeft <= 15);
@@ -98,6 +100,15 @@ document.getElementById('btn-menu-gameover').addEventListener('click', () => eng
 
 document.getElementById('btn-play-again').addEventListener('click', () => engine.startLevel(0, true));
 document.getElementById('btn-menu-victory').addEventListener('click', () => engine.returnToMenu());
+
+const btnMusic = document.getElementById('btn-music');
+if (btnMusic) {
+  btnMusic.addEventListener('click', () => {
+    engine.sound.unlock();
+    const muted = engine.sound.toggleMusic();
+    btnMusic.textContent = muted ? 'Music: Off' : 'Music: On';
+  });
+}
 
 const btnMute = document.getElementById('btn-mute');
 btnMute.addEventListener('click', () => {
