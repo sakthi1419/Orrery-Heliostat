@@ -1,6 +1,7 @@
 import {
   SolarBeacon,
   MechanicalRail,
+  RailNetwork,
   LightCollector,
   ChargedNode,
   EpicycleArm,
@@ -11,75 +12,74 @@ export const LEVEL_DEFINITIONS = [
   {
     id: 1,
     roman: 'I',
-    name: 'Vernal Alignment',
-    timeLimit: 95,
+    name: 'Tutorial Observatory',
+    timeLimit: 110,
     create() {
       const beacon = new SolarBeacon({ x: 118, y: 250, angle: 0, radius: 22 });
 
-      const railTop = new MechanicalRail({ x1: 485, y1: 112, x2: 710, y2: 112 });
-      const railBottom = new MechanicalRail({ x1: 485, y1: 388, x2: 710, y2: 388 });
+      const railTop = new MechanicalRail({ x1: 485, y1: 128, x2: 705, y2: 128 });
+
+      const railNetwork = new RailNetwork({
+        stations: [
+          { id: 's1', x: 520, y: 315, kind: 'endpoint' },
+          { id: 's2', x: 595, y: 250, kind: 'relay' },
+          { id: 's3', x: 670, y: 315, kind: 'endpoint' },
+        ],
+        edges: [
+          { from: 's1', to: 's2', type: 'primary' },
+          { from: 's2', to: 's3', type: 'relay' },
+        ],
+      });
 
       const collectors = [
         new LightCollector({
           id: 'c1',
           rail: railTop,
-          t: 0.25,
-          speed: 0.16,
+          t: 0.3,
+          speed: 0.13,
           dir: 1,
-          chargeRate: 0.48,
-        }),
-        new LightCollector({
-          id: 'c2',
-          rail: railBottom,
-          t: 0.72,
-          speed: 0.14,
-          dir: -1,
-          chargeRate: 0.48,
+          chargeRate: 0.52,
         }),
       ];
 
       const nodes = [
-        new ChargedNode({ id: 'n1', x: 560, y: 250, radius: 16, chargeRate: 0.75 }),
+        new ChargedNode({
+          id: 'n1',
+          x: 595,
+          y: 250,
+          radius: 16,
+          chargeRate: 0.78,
+          polarity: 'positive',
+          stationId: 's2',
+        }),
       ];
 
       const heliostats = [
         new EpicycleArm({
           id: 'h1',
-          cx: 330,
+          cx: 350,
           cy: 250,
-          primaryRadius: 28,
+          primaryRadius: 24,
           primaryAngle: -Math.PI * 0.5,
-          primarySpeed: 0.22,
-          secondaryRadius: 14,
-          secondaryAngle: Math.PI * 0.25,
-          secondarySpeed: -0.45,
-          mirrorLength: 92,
+          primarySpeed: 0.18,
+          secondaryRadius: 12,
+          secondaryAngle: Math.PI * 0.2,
+          secondarySpeed: -0.32,
+          mirrorLength: 96,
           mirrorAngle: -Math.PI * 0.22,
           isPlayerControlled: true,
         }),
       ];
 
-      const retrogradeArms = [
-        new RetrogradeArm({
-          id: 'r1',
-          cx: 560,
-          cy: 250,
-          armLength: 105,
-          angle: Math.PI * 0.65,
-          speed: -0.52,
-          discRadius: 17,
-          wobbleAmp: 0.2,
-          wobbleSpeed: 1.2,
-        }),
-      ];
-
       return {
         beacon,
-        rails: [railTop, railBottom],
+        rails: [railTop],
+        railNetwork,
         collectors,
         nodes,
         heliostats,
-        retrogradeArms,
+        retrogradeArms: [],
+        retrogradeEnabled: false,
       };
     },
   },
