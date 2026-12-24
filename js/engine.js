@@ -596,6 +596,10 @@ export class OrreryEngine {
     const collectorsDone = this.level
       ? this.level.collectors.filter((c) => c.completed).length
       : 0;
+    const illuminationPct = collectorsTotal > 0
+      ? Math.round((this.level.collectors.reduce((sum, c) => sum + c.charge, 0) / collectorsTotal) * 100)
+      : 0;
+    const nodesTotal = this.level ? this.level.nodes.length : 0;
 
     return {
       mode: this.mode,
@@ -607,7 +611,9 @@ export class OrreryEngine {
       timeLeft: this.timeLeft,
       collectorsDone,
       collectorsTotal,
+      illuminationPct,
       nodesChargedLevel: this.nodesChargedLevel,
+      nodesTotal,
       totalNodesCharged: this.totalNodesCharged,
       brakeActive: this.brakeRemaining > 0,
       brakeCooldown: this.brakeCooldown,

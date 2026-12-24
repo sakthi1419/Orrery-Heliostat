@@ -5,6 +5,8 @@ const canvas = document.getElementById('game-canvas');
 
 const hudLevel = document.getElementById('hud-level');
 const hudCollectors = document.getElementById('hud-collectors');
+const hudIllum = document.getElementById('hud-illum');
+const hudNodes = document.getElementById('hud-nodes');
 const hudScore = document.getElementById('hud-score');
 const hudTimer = document.getElementById('hud-timer');
 const hudBrake = document.getElementById('hud-brake');
