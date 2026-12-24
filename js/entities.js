@@ -340,3 +340,73 @@ export class CentralOrrery {
     this.syncPositions();
   }
 }
+
+export class RailNetwork {
+  constructor({ stations = [], edges = [] } = {}) {
+    this.stations = new Map();
+    this.edges = [];
+
+    for (const s of stations) {
+      this.stations.set(s.id, {
+        id: s.id,
+        x: s.x,
+        y: s.y,
+        kind: s.kind || 'junction', // 'junction' | 'endpoint' | 'relay'
+        neighbors: new Set(),
+      });
+    }
+
+    for (const e of edges) {
+      const a = this.stations.get(e.from);
+      const b = this.stations.get(e.to);
+      if (!a || !b || e.from === e.to) continue;
+      a.neighbors.add(e.to);
+      b.neighbors.add(e.from);
+      this.edges.push({
+        from: e.from,
+        to: e.to,
+        type: e.type || 'primary', // 'primary' | 'relay' | 'branch'
+      });
+    }
+  }
+
+  getStation(id) {
+    return this.stations.get(id) || null;
+  }
+
+  canMove(fromId, toId) {
+    const from = this.stations.get(fromId);
+    const to = this.stations.get(toId);
+    if (!from || !to) return false;
+    return from.neighbors.has(toId);
+  }
+
+  getNeighbors(stationId) {
+    const s = this.stations.get(stationId);
+    if (!s) return [];
+    return Array.from(s.neighbors).map((id) => this.stations.get(id)).filter(Boolean);
+  }
+
+  moveNodeToStation(node, targetStationId) {
+    if (!node || !node.stationId) return false;
+    if (!this.canMove(node.stationId, targetStationId)) return false;
+    const target = this.stations.get(targetStationId);
+    node.stationId = target.id;
+    node.x = target.x;
+    node.y = target.y;
+    return true;
+  }
+
+  findNearestStation(x, y, maxDist = 28) {
+    let best = null;
+    let bestD = maxDist;
+    for (const s of this.stations.values()) {
+      const d = Math.hypot(x - s.x, y - s.y);
+      if (d <= bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+}

@@ -33,6 +33,9 @@ export class OrreryRenderer {
     }
 
     if (state.level) {
+      if (state.level.railNetwork) {
+        this.drawRailNetwork(state.level.railNetwork);
+      }
       for (const rail of state.level.rails) {
         this.drawMechanicalRail(rail);
       }
@@ -385,6 +388,68 @@ export class OrreryRenderer {
       ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
       ctx.lineTo(Math.cos(a) * 185, Math.sin(a) * 185);
       ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  drawRailNetwork(network) {
+    const ctx = this.ctx;
+    ctx.save();
+
+    // Draw interconnected rail edges with distinct visual styles
+    for (const edge of network.edges) {
+      const a = network.getStation(edge.from);
+      const b = network.getStation(edge.to);
+      if (!a || !b) continue;
+
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineCap = 'round';
+
+      if (edge.type === 'relay') {
+        ctx.strokeStyle = 'rgba(92, 225, 230, 0.28)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+      } else if (edge.type === 'branch') {
+        ctx.strokeStyle = 'rgba(154, 96, 48, 0.55)';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.42)';
+        ctx.lineWidth = 6;
+        ctx.setLineDash([]);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw station junctions and endpoints
+    for (const station of network.stations.values()) {
+      ctx.beginPath();
+      if (station.kind === 'junction') {
+        ctx.fillStyle = '#18243a';
+        ctx.strokeStyle = COLORS.brassLight;
+        ctx.lineWidth = 2;
+        ctx.arc(station.x, station.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (station.kind === 'relay') {
+        ctx.fillStyle = '#0e1d30';
+        ctx.strokeStyle = COLORS.cyan;
+        ctx.lineWidth = 2;
+        ctx.arc(station.x, station.y, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = COLORS.copperDark;
+        ctx.strokeStyle = COLORS.brassMid;
+        ctx.lineWidth = 1.5;
+        ctx.arc(station.x, station.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
