@@ -87,20 +87,54 @@ export class LightCollector {
 }
 
 export class ChargedNode {
-  constructor({ id, x, y, radius = 16, chargeRate = 0.7 }) {
+  constructor({
+    id,
+    x,
+    y,
+    radius = 16,
+    chargeRate = 0.7,
+    polarity = 'positive', // 'positive' | 'negative' | 'neutral'
+    stationId = null,
+  }) {
     this.id = id;
     this.x = x;
     this.y = y;
+    this.targetX = x;
+    this.targetY = y;
     this.radius = radius;
     this.chargeRate = chargeRate;
+    this.polarity = polarity;
+    this.stationId = stationId;
     this.charge = 0; // 0..1
     this.activated = false;
     this.isLit = false;
+    this.selected = false;
+    this.moving = false;
     this.pulse = 0;
+  }
+
+  moveTo(x, y, stationId = null) {
+    this.targetX = x;
+    this.targetY = y;
+    if (stationId !== null) this.stationId = stationId;
+    this.moving = true;
   }
 
   update(dt) {
     this.pulse += dt * (this.activated ? 4.2 : 1.8);
+
+    // Smoothly slide along rail toward target station
+    if (this.moving) {
+      const lerp = Math.min(1, dt * 10);
+      this.x += (this.targetX - this.x) * lerp;
+      this.y += (this.targetY - this.y) * lerp;
+      if (Math.hypot(this.targetX - this.x, this.targetY - this.y) < 0.8) {
+        this.x = this.targetX;
+        this.y = this.targetY;
+        this.moving = false;
+      }
+    }
+
     if (this.isLit && !this.activated) {
       this.charge = clamp(this.charge + this.chargeRate * dt, 0, 1);
       if (this.charge >= 1) {

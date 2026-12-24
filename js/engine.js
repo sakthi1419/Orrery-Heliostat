@@ -42,6 +42,7 @@ export class OrreryEngine {
     this.pointer = { x: 400, y: 250, active: false };
     this.hoveredTarget = null; // { type: 'heliostat' | 'node', id, x, y, radius }
     this.selectedHeliostatIndex = 0;
+    this.selectedNode = null;
 
     this.rafId = null;
     this.lastFrameTime = 0;
@@ -212,13 +213,47 @@ export class OrreryEngine {
 
     this.pointer = { x: pt.x, y: pt.y, active: true };
     const hit = this.hitTestInteractive(pt.x, pt.y);
-    if (!hit) return;
+
+    // If a charged node is selected and the player clicks a connected empty rail station, move it
+    if (this.selectedNode && this.level.railNetwork && !hit) {
+      const station = this.level.railNetwork.findNearestStation(pt.x, pt.y, 28);
+      if (station && this.selectedNode.stationId && this.level.railNetwork.canMove(this.selectedNode.stationId, station.id)) {
+        const occupied = this.level.nodes.some((n) => n !== this.selectedNode && n.stationId === station.id);
+        if (!occupied) {
+          this.selectedNode.moveTo(station.x, station.y, station.id);
+          this.spawnBurst(station.x, station.y, '#5ce1e6', 10);
+          this.sound.playTone(510, 0.09, 'triangle', 0.05);
+          this.selectedNode.selected = false;
+          this.selectedNode = null;
+          return;
+        }
+      }
+    }
+
+    if (!hit) {
+      if (this.selectedNode) {
+        this.selectedNode.selected = false;
+        this.selectedNode = null;
+      }
+      return;
+    }
 
     if (hit.type === 'heliostat') {
+      if (this.selectedNode) {
+        this.selectedNode.selected = false;
+        this.selectedNode = null;
+      }
       this.selectedHeliostatIndex = hit.index;
       this.spawnBurst(hit.x, hit.y, '#5ce1e6', 10);
       this.sound.playTone(620, 0.08, 'triangle', 0.05);
     } else if (hit.type === 'node') {
+      if (this.selectedNode && this.selectedNode !== hit.entity) {
+        this.selectedNode.selected = false;
+      }
+      this.selectedNode = hit.entity;
+      hit.entity.selected = !hit.entity.selected;
+      if (!hit.entity.selected) this.selectedNode = null;
+
       const color = hit.entity.activated ? '#5ce1e6' : '#ffcf56';
       this.spawnBurst(hit.x, hit.y, color, 8);
       this.sound.playTone(hit.entity.activated ? 740 : 420, 0.09, 'sine', 0.04);

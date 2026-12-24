@@ -610,12 +610,31 @@ export class OrreryRenderer {
       ctx.stroke();
     }
 
-    // Core diamond
+    // Core polarity symbol
+    const sym = node.polarity === 'negative' ? '−' : node.polarity === 'neutral' ? '◆' : '+';
+    const baseColor =
+      node.polarity === 'negative'
+        ? COLORS.cyan
+        : node.polarity === 'neutral'
+          ? COLORS.brassLight
+          : COLORS.solarMid;
+
     ctx.save();
     ctx.translate(node.x, node.y);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = node.activated ? COLORS.cyan : node.isLit ? COLORS.solarCore : '#4c7b88';
-    ctx.fillRect(-5, -5, 10, 10);
+    if (node.selected) {
+      ctx.strokeStyle = COLORS.solarCore;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, node.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = node.activated ? COLORS.solarCore : node.isLit ? COLORS.solarCore : baseColor;
+    ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sym, 0, 0.5);
     ctx.restore();
   }
 
