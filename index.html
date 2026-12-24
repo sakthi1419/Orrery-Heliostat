@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,6 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/orrery-emblem.svg" />
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div class="observatory-shell">
     <header class="instrument-header">
@@ -65,10 +67,53 @@
               Energize charged relay nodes for bonus score and time past the retrograde planetary arms.
             </p>
             <div class="level-select">
-              <button type="button" class="btn btn-secondary" data-start-level="0">Level I: Tutorial Observatory</button>
-              <button type="button" class="btn btn-secondary" data-start-level="1">Level II: Advanced Celestial Chamber</button>
+              <button type="button" class="btn btn-secondary" data-start-level="0">Level I: Tutorial
+                Observatory</button>
+              <button type="button" class="btn btn-secondary" data-start-level="1">Level II: Advanced Celestial
+                Chamber</button>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-play">Engage Orrery</button>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-play">Play Game</button>
+              <button type="button" class="btn btn-secondary" id="btn-open-howto">How to Play</button>
+              <button type="button" class="btn btn-secondary" id="btn-open-settings">Settings</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- How to Play Overlay -->
+        <section class="overlay hidden" id="overlay-howto">
+          <div class="plaque">
+            <p class="eyebrow">ASTRONOMER'S GUIDE</p>
+            <h2>How to Play</h2>
+            <p class="plaque-desc">
+              <strong>Heliostat Alignment:</strong> Move the mouse or press <strong>A/D</strong> to rotate the brass
+              mirror. Press <strong>W/S</strong> to nudge its epicycle phase and <strong>Tab</strong> (or click) to
+              switch mirrors.<br /><br />
+              <strong>Light Collectors:</strong> Keep the reflected golden beam on moving collectors until they reach
+              100% charge.<br /><br />
+              <strong>Charged Nodes &amp; Rails:</strong> Click a node, then click a connected empty rail station to
+              move it. Identically charged nodes cannot share the same rail edge.<br /><br />
+              <strong>Retrograde Arms:</strong> In Level II, sweeping planetary arms block the beam and reverse on timed
+              patterns. Press <strong>Space</strong> for the retrograde brake.
+            </p>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-close-howto">Back to Title</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings Overlay -->
+        <section class="overlay hidden" id="overlay-settings">
+          <div class="plaque">
+            <p class="eyebrow">INSTRUMENT CALIBRATION</p>
+            <h2>Settings</h2>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-secondary" id="btn-settings-music">Music: On</button>
+              <button type="button" class="btn btn-secondary" id="btn-settings-sfx">Sound FX: On</button>
+            </div>
+            <div class="plaque-actions">
+              <button type="button" class="btn btn-primary" id="btn-close-settings">Back to Title</button>
+            </div>
           </div>
         </section>
 
@@ -107,7 +152,8 @@
           <div class="plaque">
             <p class="eyebrow">ECLIPSE EXPIRED</p>
             <h2>Time Depleted</h2>
-            <p class="plaque-desc" id="gameover-reason">The celestial window closed before all collectors reached full charge.</p>
+            <p class="plaque-desc" id="gameover-reason">The celestial window closed before all collectors reached full
+              charge.</p>
             <div class="summary-grid">
               <div><span>Score</span><strong id="gameover-score">0</strong></div>
               <div><span>Collectors</span><strong id="gameover-collectors">0/2</strong></div>
@@ -124,7 +170,8 @@
           <div class="plaque">
             <p class="eyebrow">GRAND CONJUNCTION</p>
             <h2>All Levels Aligned</h2>
-            <p class="plaque-desc">The brass orrery sings in full solar harmony. Both heliostat configurations are calibrated.</p>
+            <p class="plaque-desc">The brass orrery sings in full solar harmony. Both heliostat configurations are
+              calibrated.</p>
             <div class="summary-grid">
               <div><span>Final Score</span><strong id="victory-score">0</strong></div>
               <div><span>Nodes Charged</span><strong id="victory-nodes">0</strong></div>
@@ -148,8 +195,10 @@
       </div>
       <div class="toolbar">
         <span class="phase-indicator" id="hud-brake">BRAKE READY</span>
-        <button type="button" class="btn-icon" id="btn-music" aria-label="Toggle music" title="Toggle music">Music: On</button>
-        <button type="button" class="btn-icon" id="btn-mute" aria-label="Toggle audio" title="Toggle audio">Sound: On</button>
+        <button type="button" class="btn-icon" id="btn-music" aria-label="Toggle music" title="Toggle music">Music:
+          On</button>
+        <button type="button" class="btn-icon" id="btn-mute" aria-label="Toggle audio" title="Toggle audio">Sound:
+          On</button>
         <button type="button" class="btn-icon" id="btn-pause" aria-label="Pause game" title="Pause (P)">Pause</button>
       </div>
     </footer>
@@ -157,4 +206,5 @@
 
   <script type="module" src="js/main.js"></script>
 </body>
+
 </html>

@@ -111,9 +111,56 @@ if (btnMusic) {
 }
 
 const btnMute = document.getElementById('btn-mute');
+const btnSettingsMusic = document.getElementById('btn-settings-music');
+const btnSettingsSfx = document.getElementById('btn-settings-sfx');
+
+function syncAudioLabels() {
+  if (btnMusic) btnMusic.textContent = engine.sound.musicMuted ? 'Music: Off' : 'Music: On';
+  if (btnSettingsMusic) btnSettingsMusic.textContent = engine.sound.musicMuted ? 'Music: Off' : 'Music: On';
+  if (btnMute) btnMute.textContent = engine.sound.muted ? 'Sound: Off' : 'Sound: On';
+  if (btnSettingsSfx) btnSettingsSfx.textContent = engine.sound.muted ? 'Sound FX: Off' : 'Sound FX: On';
+}
+
+if (btnSettingsMusic) {
+  btnSettingsMusic.addEventListener('click', () => {
+    engine.sound.unlock();
+    engine.sound.toggleMusic();
+    syncAudioLabels();
+  });
+}
+
+if (btnSettingsSfx) {
+  btnSettingsSfx.addEventListener('click', () => {
+    engine.toggleMute();
+    syncAudioLabels();
+  });
+}
+
 btnMute.addEventListener('click', () => {
-  const muted = engine.toggleMute();
-  btnMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
+  engine.toggleMute();
+  syncAudioLabels();
+});
+
+// How to Play & Settings overlay navigation
+const overlayHowto = document.getElementById('overlay-howto');
+const overlaySettings = document.getElementById('overlay-settings');
+
+document.getElementById('btn-open-howto')?.addEventListener('click', () => {
+  overlays.menu.classList.add('hidden');
+  overlayHowto?.classList.remove('hidden');
+});
+document.getElementById('btn-close-howto')?.addEventListener('click', () => {
+  overlayHowto?.classList.add('hidden');
+  overlays.menu.classList.remove('hidden');
+});
+document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+  overlays.menu.classList.add('hidden');
+  syncAudioLabels();
+  overlaySettings?.classList.remove('hidden');
+});
+document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+  overlaySettings?.classList.add('hidden');
+  overlays.menu.classList.remove('hidden');
 });
 
 document.getElementById('btn-pause').addEventListener('click', () => engine.togglePause());
