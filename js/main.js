@@ -57,11 +57,49 @@ function updateHud(snap) {
   }
 }
 
+const PROGRESS_KEY = 'orrery_unlocked_level';
+
+function getUnlockedLevel() {
+  try {
+    const raw = Number(localStorage.getItem(PROGRESS_KEY));
+    return Number.isFinite(raw) && raw >= 1 ? raw : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function setUnlockedLevel(levelNum) {
+  try {
+    if (levelNum > getUnlockedLevel()) {
+      localStorage.setItem(PROGRESS_KEY, String(levelNum));
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  refreshLevelButtons();
+}
+
+function refreshLevelButtons() {
+  const unlocked = getUnlockedLevel();
+  const lvl2Btn = document.querySelector('[data-start-level="1"]');
+  if (lvl2Btn) {
+    const isLocked = unlocked < 2;
+    lvl2Btn.disabled = isLocked;
+    lvl2Btn.style.opacity = isLocked ? '0.55' : '1';
+    lvl2Btn.textContent = isLocked
+      ? 'Level II: Advanced Celestial Chamber (Locked)'
+      : 'Level II: Advanced Celestial Chamber';
+  }
+}
+
 const engine = new OrreryEngine(canvas, {
   onHudUpdate: updateHud,
   onModeChange: (mode, snap) => {
     showOverlay(mode);
-    if (mode === 'level_complete') {
+    if (mode === 'menu') {
+      refreshLevelButtons();
+    } else if (mode === 'level_complete') {
+      setUnlockedLevel(snap.levelIndex + 2);
       completeTitle.textContent = `Level ${snap.levelRoman} Complete`;
       completeScore.textContent = String(snap.score);
       completeBonus.textContent = `+${snap.timeBonus}`;
@@ -70,6 +108,7 @@ const engine = new OrreryEngine(canvas, {
       gameoverScore.textContent = String(snap.score);
       gameoverCollectors.textContent = `${snap.collectorsDone}/${snap.collectorsTotal}`;
     } else if (mode === 'victory') {
+      setUnlockedLevel(2);
       victoryScore.textContent = String(snap.score);
       victoryNodes.textContent = String(snap.totalNodesCharged);
     }
@@ -84,6 +123,7 @@ document.getElementById('btn-play').addEventListener('click', () => {
 document.querySelectorAll('[data-start-level]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const idx = Number(btn.getAttribute('data-start-level'));
+    if (idx + 1 > getUnlockedLevel()) return;
     engine.startLevel(idx, true);
   });
 });
@@ -200,4 +240,5 @@ canvas.addEventListener('pointerdown', (e) => {
   }
 });
 
+refreshLevelButtons();
 engine.start();
